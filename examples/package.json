@@ -6,7 +6,7 @@
   "author": "",
   "type": "commonjs",
   "engines": {
-    "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
+    "node": "^22.24.0 || ^24.24.0 || >=26.15.1"
   },
   "main": "index.js",
   "scripts": {
@@ -15,11 +15,14 @@
   "dependencies": {
     "@sun-protocol/permit2-sdk": "^1.0.1",
     "@sun-protocol/universal-router-sdk": "file:..",
-    "tronweb": "^6.5.2"
+    "tronweb": "^6.5.3"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "typescript": "^5.9.2",
-    "dotenv": "^16.6.1"
+    "dotenv": "^16.6.1",
+    "typescript": "^5.9.2"
+  },
+  "overrides": {
+    "ws": "8.23.1"
   }
 }
