@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { decodeAbiParameters, parseAbiParameters } from 'viem'
 import { TradePlanner } from './TradePlanner'
+import { ACTIONS } from '../packages/v4/constants/actions'
 import { ADDRESS_THIS, CONTRACT_BALANCE, MAINNET_WTRX_ADDRESS, TRX_ADDRESS } from '../constants/constants'
 import {
-  Address, Currency, newV2Pool, newV4Pool, newWTRXPool,
+  Address, CommandType, Currency, newV2Pool, newV4Pool, newWTRXPool,
   SwapExecutionOptions, SwapTradeRoute,
 } from '../types'
 
@@ -28,6 +29,34 @@ function encode(route = entryUnwrap(), options?: SwapExecutionOptions) {
 function commandBytes(planner: TradePlanner) {
   return planner.commands.slice(2).match(/../g) ?? []
 }
+
+describe('V4 exact-input settlement', () => {
+  const mid = new Currency('0x3000000000000000000000000000000000000000')
+  const v4 = (a: Currency, b: Currency) => newV4Pool(a, b, zero, 500, `0x${'00'.repeat(29)}010000`)
+
+  it.each([
+    { name: 'V4', pools: [v4(WTRX, TOKEN)], output: TOKEN },
+    { name: 'V4 → V2', pools: [v4(WTRX, mid), newV2Pool(mid, TOKEN)], output: mid },
+    { name: 'V2 → V4', pools: [newV2Pool(WTRX, mid), v4(mid, TOKEN)], output: TOKEN },
+    { name: 'V4 → V4', pools: [v4(WTRX, mid), v4(mid, TOKEN)], output: TOKEN },
+  ])('$name takes only the V4 output and preserves the final minimum', ({ pools, output }) => {
+    const route = { ...entryUnwrap(), pools }
+    const planner = encode(route)
+    const commands = [...Buffer.from(planner.commands.slice(2), 'hex')]
+    const index = commands.indexOf(CommandType.V4_SWAP)
+    expect(index).toBeGreaterThanOrEqual(0)
+    const [actions, params] = decodeAbiParameters(parseAbiParameters('bytes, bytes[]'), planner.inputs[index])
+    const swap = pools.length === 2 && pools.every(pool => pool.type === pools[0].type)
+      ? ACTIONS.CL_SWAP_EXACT_IN : ACTIONS.CL_SWAP_EXACT_IN_SINGLE
+    expect([...Buffer.from(actions.slice(2), 'hex')]).toEqual([ACTIONS.SETTLE, swap, ACTIONS.TAKE])
+    const [taken] = decodeAbiParameters(parseAbiParameters('address, address, uint256'), params[2])
+    expect(taken.toLowerCase()).toBe(output.hex.toLowerCase())
+    expect(commands.at(-1)).toBe(CommandType.SWEEP)
+    const [token, , minimum] = decodeAbiParameters(parseAbiParameters('address, address, uint160'), planner.inputs.at(-1)!)
+    expect(token.toLowerCase()).toBe(route.output.hex.toLowerCase())
+    expect(minimum).toBe(route.minimumAmountOut)
+  })
+})
 
 describe('TradePlanner supported execution modes', () => {
   it.each([0, 2])('rejects %i routes before building a plan', count => {
