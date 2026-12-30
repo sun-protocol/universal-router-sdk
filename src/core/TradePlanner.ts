@@ -366,11 +366,8 @@ export class TradePlanner extends RoutePlanner {
 
     this.debugLog('V4_TAKE', { recipient })
 
+    // Leave unspent input unsettled so the vault reverts partial exact-input swaps.
     planner.add(ACTIONS.TAKE, [section.currencyOutput.hex, recipient, ACTION_CONSTANTS.OPEN_DELTA])
-
-    if (section.isFirstSection) {
-      planner.add(ACTIONS.TAKE, [section.currencyInput.hex, recipient, ACTION_CONSTANTS.OPEN_DELTA])
-    }
 
     this.addCommand(CommandType.V4_SWAP, [planner.encodeActions(), planner.encodePlans()])
   }
